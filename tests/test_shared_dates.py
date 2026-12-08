@@ -2,6 +2,10 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from typing import cast
+
+from referencing import Registry, Resource
+from referencing.jsonschema import Schema
 
 from cv_caseyanderson.content import _validate_section_schema, load_cv
 
@@ -37,6 +41,24 @@ class TestSharedDates(unittest.TestCase):
     def setUp(self):
         cv = load_cv(PROJECT_ROOT / "data/cv.json")
         self.sections = {section["id"]: section for section in cv["sections"]}
+        registry = Registry[Schema]()
+        for shared_filename in (
+            "date-component.schema.json",
+            "interval.schema.json",
+            "dates.schema.json",
+            "single-date.schema.json",
+        ):
+            shared_schema = cast(
+                dict[str, object],
+                json.loads(
+                    (SCHEMA_DIRECTORY / shared_filename).read_text(encoding="utf-8")
+                ),
+            )
+            registry = registry.with_resource(
+                cast(str, shared_schema["$id"]),
+                Resource.from_contents(shared_schema),
+            )
+        self.registry = registry
 
     def test_sections_reference_shared_dates(self):
         for filename in MULTIPLE_DATE_SECTIONS:
@@ -59,12 +81,12 @@ class TestSharedDates(unittest.TestCase):
 
                     if valid:
                         _validate_section_schema(
-                            candidate, filename, candidate["title"]
+                            candidate, filename, candidate["title"], self.registry
                         )
                     else:
                         with self.assertRaises(ValueError):
                             _validate_section_schema(
-                                candidate, filename, candidate["title"]
+                                candidate, filename, candidate["title"], self.registry
                             )
 
     def test_valid_multiple_dates_are_accepted(self):
@@ -129,6 +151,24 @@ class TestSharedSingleDates(unittest.TestCase):
     def setUp(self):
         cv = load_cv(PROJECT_ROOT / "data/cv.json")
         self.sections = {section["id"]: section for section in cv["sections"]}
+        registry = Registry[Schema]()
+        for shared_filename in (
+            "date-component.schema.json",
+            "interval.schema.json",
+            "dates.schema.json",
+            "single-date.schema.json",
+        ):
+            shared_schema = cast(
+                dict[str, object],
+                json.loads(
+                    (SCHEMA_DIRECTORY / shared_filename).read_text(encoding="utf-8")
+                ),
+            )
+            registry = registry.with_resource(
+                cast(str, shared_schema["$id"]),
+                Resource.from_contents(shared_schema),
+            )
+        self.registry = registry
 
     def test_sections_reference_shared_single_date(self):
         for filename, (_, location) in SINGLE_DATE_SECTIONS.items():
@@ -151,12 +191,12 @@ class TestSharedSingleDates(unittest.TestCase):
 
                     if valid:
                         _validate_section_schema(
-                            candidate, filename, candidate["title"]
+                            candidate, filename, candidate["title"], self.registry
                         )
                     else:
                         with self.assertRaises(ValueError):
                             _validate_section_schema(
-                                candidate, filename, candidate["title"]
+                                candidate, filename, candidate["title"], self.registry
                             )
 
     def test_valid_single_dates_are_accepted(self):
